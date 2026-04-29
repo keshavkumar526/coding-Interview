@@ -1,0 +1,66 @@
+==============================
+ INDEXING CHEAT SHEET (MySQL & MongoDB)
+==============================
+
+1. General Rules
+----------------
+- Index only fields used in WHERE, JOIN, ORDER BY, GROUP BY
+- Avoid wrapping indexed columns in functions (e.g., LOWER(), YEAR())
+- Use composite indexes for multi-column queries (prefix rule matters)
+- Keep indexes lean (too many = slower writes + more disk usage)
+- Check with EXPLAIN (MySQL) / .explain("executionStats") (MongoDB)
+
+2. MySQL Examples
+-----------------
+-- Create indexes
+CREATE INDEX idx_email ON users(email);
+CREATE INDEX idx_name ON users(first_name, last_name);
+
+-- ✅ Uses index
+SELECT * FROM users WHERE email = 'test@example.com';
+SELECT * FROM orders WHERE created_at > '2025-01-01' ORDER BY created_at;
+
+-- ❌ Does NOT use index (function wrapped)
+SELECT * FROM users WHERE LOWER(email) = 'test@example.com';
+SELECT * FROM orders ORDER BY YEAR(created_at);
+
+-- Composite Index Rule
+CREATE INDEX idx_name ON users(first_name, last_name);
+-- ✅ Works: WHERE first_name = 'A'
+-- ✅ Works: WHERE first_name = 'A' AND last_name = 'B'
+-- ❌ Does NOT work: WHERE last_name = 'B'
+
+-- Covering Index
+CREATE INDEX idx_email_name ON users(email, name);
+SELECT email, name FROM users WHERE email = 'x'; -- Only uses index, no table scan
+
+3. MongoDB Examples
+-------------------
+-- Single-field index
+db.users.createIndex({ email: 1 });
+
+-- ✅ Uses index
+db.users.find({ email: "test@example.com" });
+db.users.find().sort({ createdAt: 1 });
+
+-- ❌ Does NOT use index (function wrapped)
+db.users.find({ $expr: { $eq: [ { $year: "$createdAt" }, 2025 ] } });
+
+-- Compound index
+db.users.createIndex({ firstName: 1, lastName: 1 });
+-- ✅ Query: { firstName: "A" }
+-- ✅ Query: { firstName: "A", lastName: "B" }
+-- ❌ Query: { lastName: "B" }
+
+-- Unique index
+db.users.createIndex({ email: 1 }, { unique: true });
+
+-- TTL index (auto-expiry)
+db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 });
+
+4. Best Practices
+-----------------
+- Use keyset pagination (id > last_seen_id) instead of OFFSET for big data
+- Use projections (select only needed fields)
+- Monitor query plans regularly
+- Cache frequent queries in Redis when possible

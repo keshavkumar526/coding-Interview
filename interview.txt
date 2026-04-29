@@ -1,0 +1,147 @@
+1. How to maintain security of the application
+    - jwt authentication
+    - Role based authorization
+    - Multifactor authentication
+    - Strong password and hashing it
+    - Data encryption of sensitive Data
+    - Using envrionment variable 
+    - input validation (zod/joi)
+    - Rate limiting 
+    - Proper error handling so don't show stack traces i.e. 
+    - Enable monitoring and logging to detect suspicious activity
+
+2. Caching ? 
+    Caching reduces database load and cause fast responses. we store data temporarily and return it instead of making db or fetch calls every request.
+
+    Levels of caching 
+        app level -> will erased with server restarts
+        Distributed caching -> Good for multiple servers
+        CDN (CONTENT DELIVER NETWORK) -> good for serving static content like images 
+        DB level caching -> 
+            - Manually caching data with redis
+            - Creating view of query (set refresh rate)
+
+    Caching strategies 
+        Read heavy -> like in ecom, cash the product catalog data, refresh in every 10mins
+        Write heavy -> Write/update data immediately in redis, while background db is getting udpated asynchronously (e.g. user updating cart)
+
+    here TTL is time based expiration criteria
+        e.g. -> redis.set("weather:chd", JSON.stringify(data), "EX", 600);
+
+    Redis is not handled by single ec2, but it's self hosted or managed by aws as centralized cluster to which all the ec2s can make connnection
+3. Mongodb vs mysql
+
+4. Indexing in database 
+    - Indexing enable database engine to jump direcly to relavant data set instead of querying/scanning through each and every table.
+    - Most databases uses B-tree(mysql) and B+trees/hashes (mongo)
+    - Faster, efficient filtering and sorting, better joins, speedup unique lookups
+    - Tradeoff are slow write operations, more disk storage, can't use too much indexing
+
+    MYSQL INDEX -> primary, unique, normal (for search), composite index (multiple columns), full text index (text search)
+    e.g. CREATE INDEX index_name ON tableName(column_name);
+
+    mongoDB -> _id (default for primary), singleField index, compound index, unique, text, TTL index (for expiring docs)
+    db.users.createIndex({ email: 1 }); // ascending
+    db.users.createIndex({ email: 1 }, { unique: true });
+
+5. What are injection attacks in mysql
+    When user's input is directly entered inside the query to be used inside database. then hacker will try to manupulate these parameters in a way that these parameter might contain extra elements which in the final result may cause completely different query. which then they can use to 
+    - Bypass authentication layer
+    const query = `SELECT * FROM users WHERE username = '${username}' AND password = '${password}'`;
+        username = ' OR '1'='1
+        password = anything
+        final query becomes -> SELECT * FROM users WHERE username = '' OR '1'='1' AND password = 'anything';
+    - Fetch sensitive data (union based injection)
+        SELECT id, username FROM users WHERE id = 1 
+        UNION SELECT credit_card, cvv FROM payments;
+    - Dropping tables
+
+    How to prevent ? by using orms like prisma/typeorm
+
+6. How to handle 1 million database records ?
+    1 - Instead of loading 1M records in the RAM one query like 
+        table.find({})
+        Use batching or pagination or streaming so t
+        Node streaming patterns
+    
+    import { pipeline } from "node:stream/promises";
+
+    // MySQL2 stream
+    const stream = connection.query("SELECT id,name FROM users WHERE ...").stream({ highWaterMark: 5000 });
+    await pipeline(stream, transformStream, destinationStream); // backpressure-safe
+
+    // Mongoose cursor (MongoDB)
+    const cursor = User.find({ active: true }).select("name email").cursor({ batchSize: 5000 });
+    for await (const doc of cursor) { /* process each */ }
+
+    2 - Prefer keyset (cursor) pagination instead of offset/limit
+        db.users.find({ _id: { $gt: lastId } }).sort({ _id: 1 }).limit(1000)
+
+    3 - Use indexing only for exact access  pattern, don't use function wrapped columns as indexing won't work on that and it'll scan throught each document 
+         -- ✅ Uses index
+            SELECT * FROM users WHERE email = 'test@example.com';
+            SELECT * FROM orders WHERE created_at > '2025-01-01' ORDER BY created_at;
+
+        -- ❌ Does NOT use index (function wrapped)
+            SELECT * FROM users WHERE LOWER(email) = 'test@example.com';
+            SELECT * FROM orders ORDER BY YEAR(created_at);
+
+     4 - Select only rows/columns you need will result in fast I/0
+                 .find({}, { projection: { name: 1, email: 1 } })
+
+     5 - Use of bulkwrite or inbuilt feature of DB
+
+     6 - Don't processs 1M rows in req/res cycle instead 
+            use queing system like bullsMQ or SQS in the background -> 
+            store the result in s3 -> 
+            notify the client
+
+     7 - Streaming exports
+
+     8 - Caching and precomputations
+         * Use redis with TTL
+         * materialized summary table/views updated by cronjob
+         * preaggregated collections
+
+     9 - Place $match and $project early in aggregation pipelines to reduce data flow.
+
+     10 - Keep the transaction short, with bare minimum required queries 
+          because they might lock the respective rows causing other queries to slow down
+
+     11 - Using read replicas
+
+     12 - Using streams to prevent node to consume too much RAM at once, 
+            const stream = db.query("SELECT * FROM big_table").stream({
+                highWaterMark: 5000 // only keep 5000 rows in memory at a time
+            });
+            highWaterMark is the size of buffer a stream will hold before pausing
+
+    13 - On huge lists, avoid array.push
+        // ❌ Bad (memory blow-up)
+            const allRows = [];
+            for await (const row of cursor) {
+            allRows.push(row);
+            }
+
+            // ✅ Good (stream/process row-by-row)
+            for await (const row of cursor) {
+            processRow(row);
+            }
+    14 - By default, Mongo aggregation loads results into memory. On big collections → “Exceeded memory limit” error.
+        Solution:
+            .cursor({ batchSize }) streams results in small chunks.
+            allowDiskUse: true lets Mongo spill intermediate data to disk instead of RAM.
+
+// MAINTAINING STATE IN NODEJS
+// CLUSTER IN NODEJS
+// STREAMS
+// MEMORY MANAGEMENT IN NODEJS
+// Mongoose cursor (MongoDB) ??
+// WORKING OF STREAMS IN MONGODB query
+// what is Prefer keyset (cursor) pagination
+// what is elastisearch/opensearch  and why it's preffered over convensional regex pattern 
+
+
+heath cehckup mechanism
+different db for different microsevice
+why mongodb vs mysql (key value pair)

@@ -1,0 +1,114 @@
+/* typescript notes
+
+1. any -> for any value (unsafe)
+   unknown -> whose value is not confirmed yet
+       const data:string = JSON.stringify([{name:'lulu'}]);
+        const data2:string = JSON.stringify(['lulu',12])
+        const parsed  = JSON.parse(data);
+        console.log(parsed.name);
+
+
+
+2. UINON VS INTERSECTIONS
+    // union
+    let apiREsult :{data: any}|{error: string}  = {error: 'blah'}
+
+    // intersection
+    let blah :{name:string}&{age:number} = {name: 'lovely',age:23}
+
+3. Interface vs. Type alias
+
+    // they both are used to define shape of the object type
+        interface person {
+            name:string;
+            age:number;
+        }
+
+        type person2 ={
+            name:string;
+            age:number;
+        }
+
+        // both can be extented (syntax differences)
+        interface IAnimal {
+            name: string;
+        }
+
+        interface IMamal extends IAnimal {
+            isMale : boolean;
+        }
+
+        const cheetah:IMamal = {
+            name: 'dulari',
+            isMale: false
+        }
+
+
+        // with type
+        type Animal  = {
+            name:string;
+        }
+
+        type Bird  = Animal & {canFly:boolean}
+        const hen = {
+            name: 'chicki',
+            canFly: false
+        }
+
+        // interface can also extend types
+        interface IDragon extends Bird {
+            maxAge: number;
+        }
+
+        const toothless = {
+            name: 'thothless',
+            maxAge:1000
+        }
+
+        // types can also extends interface
+        type Ianime = IDragon & {canFire:boolean}
+
+        // interface can also extented using redelaration
+        interface user {
+            name: string;
+        }
+        interface user{
+            age:number;
+        }
+
+        const male :user= {
+        name: 'lovely',
+        age:23
+        }
+
+        Unions: type is the only way to define a union type.
+
+        // WE CAN ONLY DEFUBE UNIONS USING type
+        // This is only possible with 'type'
+        type ID = string | number;
+        type Status = 'active' | 'inactive';
+
+        // tuples can also be easily defined using type
+        type tup= [string, number];
+        const user2:tup= ['lovely',2]
+
+        You can use type to create an alias for a primitive, which you cannot do with an interface.
+        type Name = string;
+        type StringMap = { [key: string]: string }; // Mapped type
+
+
+        Use an interface when:
+            You are defining the shape of an object (especially for public APIs, libraries, or .d.ts definition files).
+            You want to take advantage of declaration merging.
+            You want a more object-oriented style with class implements.
+
+        Use a type alias when:
+            You need to define a union type (string | number).
+            You need to define a tuple.
+            You need to create an alias for a primitive, function, or use advanced mapped types.
+            your definition is more complex and doesn't fit the interface paradigm.
+*/
+
+
+
+// but what's the main difference between unknown and any ? will unknown prevent it to be used till we provide it's type ?
